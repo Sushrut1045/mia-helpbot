@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Ministry of Internal Affairs — Help Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Barlow:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #07090f;
+    --surface: #0c1018;
+    --surface2: #111827;
+    --surface3: #1a2235;
+    --border: #1e2d45;
+    --border2: #243352;
+    --accent: #2563eb;
+    --accent-glow: rgba(37,99,235,0.15);
+    --accent2: #0ea5e9;
+    --green: #10b981;
+    --green-glow: rgba(16,185,129,0.12);
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'Barlow', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: linear-gradient(rgba(37,99,235,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(37,99,235,0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+  }
+
+  .app { display: grid; grid-template-columns: 280px 1fr; height: 100vh; position: relative; z-index: 1; }
+
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .sidebar-header { padding: 24px 20px 20px; border-bottom: 1px solid var(--border); }
+  .ministry-badge { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .ministry-icon { width: 36px; height: 36px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; box-shadow: 0 0 16px rgba(37,99,235,0.4); }
+  .ministry-name { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text2); line-height: 1.4; }
+  .ministry-name strong { display: block; color: var(--text); font-size: 12px; }
+  .sidebar-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text3); padding: 0 20px; margin: 20px 0 10px; }
+  .case-list { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
+  .case-list::-webkit-scrollbar { width: 4px; }
+  .case-list::-webkit-scrollbar-track { background: transparent; }
+  .case-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .case-btn { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid transparent; background: transparent; cursor: pointer; text-align: left; margin-bottom: 4px; transition: all 0.15s ease; display: flex; align-items: flex-start; gap: 12px; position: relative; overflow: hidden; }
+  .case-btn:hover { background: var(--surface2); border-color: var(--border); }
+  .case-btn.active { background: var(--accent-glow); border-color: rgba(37,99,235,0.4); }
+  .case-btn.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
+  .case-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .case-info { flex: 1; min-width: 0; }
+  .case-num { font-family: var(--mono); font-size: 9px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 2px; }
+  .case-btn.active .case-num { color: var(--accent2); }
+  .case-name { font-size: 13px; font-weight: 600; color: var(--text2); line-height: 1.3; }
+  .case-btn.active .case-name { color: var(--text); }
+  .case-tag { font-family: var(--mono); font-size: 9px; padding: 2px 6px; border-radius: 3px; margin-top: 5px; display: inline-block; }
+  .tag-resolve { background: var(--green-glow); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.2); }
+  .tag-ticket { background: rgba(245,158,11,0.08); color: #fcd34d; border: 1px solid rgba(245,158,11,0.2); }
+  .sidebar-footer { padding: 16px 20px; border-top: 1px solid var(--border); }
+  .status-dot { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; color: var(--text3); }
+  .dot-pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--green); } 50% { opacity: 0.5; box-shadow: 0 0 2px var(--green); } }
+
+  .main { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 40px; }
+  .empty-icon { font-size: 48px; opacity: 0.3; }
+  .empty-title { font-size: 20px; font-weight: 600; color: var(--text2); }
+  .empty-sub { font-family: var(--mono); font-size: 12px; color: var(--text3); text-align: center; line-height: 1.8; }
+
+  .chat-header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 14px; background: var(--surface); flex-shrink: 0; }
+  .chat-header-icon { font-size: 22px; }
+  .chat-header-info { flex: 1; }
+  .chat-header-title { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+  .chat-header-sub { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+  .chat-header-badge { font-family: var(--mono); font-size: 10px; padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border2); color: var(--text3); }
+
+  .messages { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .msg { display: flex; flex-direction: column; max-width: 75%; animation: fadeUp 0.2s ease; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.bot { align-self: flex-start; align-items: flex-start; }
+  .msg-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 5px; padding: 0 4px; }
+  .msg-bubble { padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .msg.user .msg-bubble { background: var(--accent); color: white; border-radius: 12px 12px 2px 12px; box-shadow: 0 0 20px rgba(37,99,235,0.3); }
+  .msg.bot .msg-bubble { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 12px 12px 12px 2px; }
+
+  /* TICKET CARD */
+  .ticket-card {
+    background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(16,185,129,0.05));
+    border: 1px solid rgba(16,185,129,0.4);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-top: 8px;
+    max-width: 360px;
+    box-shadow: 0 0 24px rgba(16,185,129,0.1);
+    animation: ticketPop 0.35s ease forwards;
+  }
+  .ticket-header { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #6ee7b7; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .ticket-id { font-family: var(--mono); font-size: 22px; font-weight: 700; color: #34d399; letter-spacing: 0.06em; margin-bottom: 8px; text-shadow: 0 0 20px rgba(52,211,153,0.4); }
+  .ticket-divider { height: 1px; background: rgba(16,185,129,0.2); margin: 10px 0; }
+  .ticket-sub { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+  .ticket-sub::before { content: '→'; color: #6ee7b7; font-family: var(--mono); }
+
+  .doc-list { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 8px; max-width: 340px; }
+  .doc-list-header { font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 10px; }
+  .doc-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; color: var(--text2); border-bottom: 1px solid var(--border); }
+  .doc-item:last-child { border-bottom: none; }
+  .doc-item::before { content: '→'; color: var(--accent2); font-family: var(--mono); font-size: 11px; }
+
+  .typing { display: flex; align-items: center; gap: 5px; padding: 12px 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px 12px 12px 2px; width: fit-content; }
+  .typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); animation: typing 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing { 0%, 100% { transform: translateY(0); opacity: 0.4; } 50% { transform: translateY(-4px); opacity: 1; } }
+
+  .input-area { padding: 16px 24px 20px; border-top: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+  .input-row { display: flex; gap: 10px; align-items: flex-end; }
+  .input-wrap { flex: 1; background: var(--surface2); border: 1px solid var(--border2); border-radius: 10px; display: flex; align-items: center; padding: 0 14px; transition: border-color 0.15s; }
+  .input-wrap:focus-within { border-color: rgba(37,99,235,0.5); box-shadow: 0 0 0 3px rgba(37,99,235,0.08); }
+  #userInput { flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-family: var(--sans); font-size: 14px; padding: 13px 0; resize: none; }
+  #userInput::placeholder { color: var(--text3); }
+  #userInput:disabled { opacity: 0.5; cursor: not-allowed; }
+  .send-btn { width: 44px; height: 44px; background: var(--accent); border: none; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; box-shadow: 0 0 16px rgba(37,99,235,0.3); }
+  .send-btn:hover { background: #1d4ed8; transform: translateY(-1px); }
+  .send-btn:active { transform: translateY(0); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .send-btn svg { width: 18px; height: 18px; fill: white; }
+  .input-hint { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 8px; text-align: center; }
+
+  .error-bubble { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); border-radius: 8px; padding: 10px 14px; font-family: var(--mono); font-size: 11px; color: #fca5a5; }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes ticketPop { 0% { opacity: 0; transform: scale(0.95) translateY(6px); } 60% { transform: scale(1.02) translateY(0); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+
+  @media (max-width: 640px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="ministry-badge">
+        <div class="ministry-icon">🏛️</div>
+        <div class="ministry-name">
+          <strong>MIA Help Bot</strong>
+          Ministry of Internal Affairs
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-label">// Select a case</div>
+    <div class="case-list" id="caseList"></div>
+    <div class="sidebar-footer">
+      <div class="status-dot">
+        <span class="dot-pulse"></span>
+        System Online
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🏛️</div>
+      <div class="empty-title">Ministry Help Bot</div>
+      <div class="empty-sub">Select a case from the sidebar<br/>to start your conversation</div>
+    </div>
+
+    <div id="chatArea" style="display:none; flex-direction:column; height:100vh; overflow:hidden;">
+      <div class="chat-header" id="chatHeader">
+        <div class="chat-header-icon" id="headerIcon"></div>
+        <div class="chat-header-info">
+          <div class="chat-header-title" id="headerTitle"></div>
+          <div class="chat-header-sub" id="headerSub"></div>
+        </div>
+        <div class="chat-header-badge" id="headerBadge"></div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="input-area">
+        <div class="input-row">
+          <div class="input-wrap">
+            <input type="text" id="userInput" placeholder="Type your message..." autocomplete="off"
+              onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"/>
+          </div>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+          </button>
+        </div>
+        <div class="input-hint">Press Enter to send</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const WEBHOOK_URL = 'https://sushrut1045.app.n8n.cloud/webhook/4ec37ad1-b233-4515-ad85-757b81e42b1a';
+const LOG_WEBHOOK = 'https://sushrut1045.app.n8n.cloud/webhook/conversation-logger';
+
+const CASES = [
+  { id: '1', icon: '📋', name: 'Address Change',     sub: 'Update ID record after moving',    outcome: 'resolve', tag: '✓ Self-service' },
+  { id: '2', icon: '🪪', name: 'Lost / Stolen ID',   sub: 'Urgent travel assistance',         outcome: 'ticket',  tag: '⚡ Ticket raised' },
+  { id: '3', icon: '🔊', name: 'Noise Complaint',    sub: 'Public nuisance reporting',        outcome: 'ticket',  tag: '⚡ Ticket raised' },
+  { id: '4', icon: '👶', name: 'Birth Registration', sub: 'Register a newborn child',         outcome: 'resolve', tag: '✓ Self-service' },
+  { id: '5', icon: '🔄', name: 'Permit Renewal',     sub: 'Residence permit + biometrics',    outcome: 'ticket',  tag: '⚡ Ticket raised' }
+];
+
+let activeCase    = null;
+let history       = [];
+let isLoading     = false;
+let lastTicketId  = null;
+let chatStartTime = null;
+
+const caseList = document.getElementById('caseList');
+CASES.forEach(c => {
+  const btn = document.createElement('button');
+  btn.className = 'case-btn';
+  btn.id = 'case-btn-' + c.id;
+  btn.onclick = () => selectCase(c);
+  btn.innerHTML = `
+    <span class="case-icon">${c.icon}</span>
+    <div class="case-info">
+      <div class="case-num">Case ${c.id.padStart(2,'0')}</div>
+      <div class="case-name">${c.name}</div>
+      <span class="case-tag ${c.outcome === 'resolve' ? 'tag-resolve' : 'tag-ticket'}">${c.tag}</span>
+    </div>
+  `;
+  caseList.appendChild(btn);
+});
+
+// ── CHAT LOGGER ──────────────────────────────────
+function sendLog() {
+  console.log('sendLog called — activeCase:', activeCase, '| history length:', history.length);
+  if (!activeCase || history.length === 0) {
+    console.log('sendLog skipped');
+    return;
+  }
+  const payload = {
+    conversationHistory: history.map(h => h.role.toUpperCase() + ': ' + h.content).join('\n\n'),
+    ticketId: lastTicketId ?? '',
+    chatStartTime: chatStartTime ?? new Date().toISOString(),
+    chatEndTime: new Date().toISOString()
+  };
+  console.log('Sending to:', LOG_WEBHOOK);
+  fetch(LOG_WEBHOOK, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    keepalive: true
+  })
+  .then(res => console.log('Log sent! Status:', res.status))
+  .catch(err => console.error('Log failed:', err));
+}
+
+window.addEventListener('beforeunload', () => { sendLog(); });
+
+function selectCase(c) {
+  // Log previous conversation before switching
+  sendLog();
+
+  document.querySelectorAll('.case-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('case-btn-' + c.id).classList.add('active');
+  activeCase    = c.id;
+  history       = [];
+  lastTicketId  = null;
+  chatStartTime = new Date().toISOString();
+  document.getElementById('headerIcon').textContent  = c.icon;
+  document.getElementById('headerTitle').textContent = c.name;
+  document.getElementById('headerSub').textContent   = c.sub;
+  document.getElementById('headerBadge').textContent = 'Case ' + c.id.padStart(2,'0');
+  document.getElementById('emptyState').style.display = 'none';
+  const chatArea = document.getElementById('chatArea');
+  chatArea.style.display       = 'flex';
+  chatArea.style.flexDirection = 'column';
+  document.getElementById('messages').innerHTML = '';
+  appendBotMessage(`Hello! I'm here to help with your **${c.name}** request.\n\nHow can I assist you today?`);
+  setTimeout(() => document.getElementById('userInput').focus(), 100);
+}
+
+async function sendMessage() {
+  if (isLoading || !activeCase) return;
+  const input = document.getElementById('userInput');
+  const text  = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  appendUserMessage(text);
+  history.push({ role: 'user', content: text });
+  const typingEl = showTyping();
+  setLoading(true);
+  try {
+    const res = await fetch(WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ case_id: activeCase, message: text, history: history.slice(0, -1) })
+    });
+    removeTyping(typingEl);
+    if (!res.ok) throw new Error('Server error: ' + res.status);
+    const data = await res.json();
+    if (data.reply) {
+      history.push({ role: 'assistant', content: data.reply });
+      appendBotMessage(data.reply);
+    }
+    if (data.ticket_id) {
+      appendTicketCard(data.ticket_id);
+      sendLog(); // log immediately when ticket is raised
+    }
+    if (data.documents && data.documents.length > 0) {
+      appendDocList(data.documents);
+      sendLog(); // log immediately when final solution is provided
+    }
+  } catch(err) {
+    removeTyping(typingEl);
+    appendError('Could not reach the server. Please check your connection and try again.');
+    console.error('Webhook error:', err);
+  }
+  setLoading(false);
+}
+
+function appendUserMessage(text) {
+  const msgs = document.getElementById('messages');
+  const div  = document.createElement('div');
+  div.className = 'msg user';
+  div.innerHTML = `<div class="msg-label">You</div><div class="msg-bubble">${escHtml(text)}</div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+}
+
+function appendBotMessage(text) {
+  const msgs = document.getElementById('messages');
+
+  // Detect TICKET_CREATED embedded in reply text
+  const ticketMatch = text.match(/TICKET_CREATED:\s*(INC-[A-Z]+-\d{4,8})/i);
+  let cleanText = text;
+  if (ticketMatch) {
+    cleanText = text
+      .replace(/TICKET_CREATED:\s*INC-[A-Z]+-\d{4,8}/gi, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  // Render text bubble
+  if (cleanText.trim()) {
+    const div = document.createElement('div');
+    div.className = 'msg bot';
+    const formatted = escHtml(cleanText)
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br/>');
+    div.innerHTML = `<div class="msg-label">MIA Assistant</div><div class="msg-bubble">${formatted}</div>`;
+    msgs.appendChild(div);
+  }
+
+  // Render ticket card if found inline
+  if (ticketMatch) appendTicketCard(ticketMatch[1].toUpperCase());
+
+  scrollBottom();
+}
+
+function appendTicketCard(ticketId) {
+  lastTicketId = ticketId; // store for logging
+  const msgs = document.getElementById('messages');
+  const div  = document.createElement('div');
+  div.className = 'msg bot';
+  div.innerHTML = `
+    <div class="ticket-card">
+      <div class="ticket-header">
+        <span>✅</span> Ticket Successfully Created
+      </div>
+      <div class="ticket-id">${escHtml(ticketId)}</div>
+      <div class="ticket-divider"></div>
+      <div class="ticket-sub">You will be contacted with next steps within 24–48 hours.</div>
+    </div>
+  `;
+  msgs.appendChild(div);
+  scrollBottom();
+}
+
+function appendDocList(docs) {
+  const msgs = document.getElementById('messages');
+  const div  = document.createElement('div');
+  div.className = 'msg bot';
+  const items = docs.map(d => `<div class="doc-item">${escHtml(d)}</div>`).join('');
+  div.innerHTML = `<div class="doc-list"><div class="doc-list-header">📄 Related Documents</div>${items}</div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+}
+
+function appendError(msg) {
+  const msgs = document.getElementById('messages');
+  const div  = document.createElement('div');
+  div.className = 'msg bot';
+  div.innerHTML = `<div class="error-bubble">⚠ ${escHtml(msg)}</div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+}
+
+function showTyping() {
+  const msgs = document.getElementById('messages');
+  const div  = document.createElement('div');
+  div.className = 'msg bot';
+  div.id = 'typing-indicator';
+  div.innerHTML = `<div class="msg-label">MIA Assistant</div><div class="typing"><span></span><span></span><span></span></div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+  return div;
+}
+
+function removeTyping(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+
+function setLoading(state) {
+  isLoading = state;
+  document.getElementById('userInput').disabled = state;
+  document.getElementById('sendBtn').disabled   = state;
+}
+
+function scrollBottom() {
+  const msgs = document.getElementById('messages');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
